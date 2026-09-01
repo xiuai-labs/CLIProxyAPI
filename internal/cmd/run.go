@@ -41,6 +41,7 @@ func StartServiceWithPluginHost(cfg *config.Config, configPath string, localPass
 	if len(serverOptions) > 0 {
 		builder = builder.WithServerOptions(serverOptions...)
 	}
+	builder = builder.WithServerOptions(xiuServerOptions()...)
 
 	ctxSignal, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()

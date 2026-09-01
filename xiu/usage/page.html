@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPA 请求明细</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--line:#e6e8ec;--text:#1f2328;--muted:#6b7280;--accent:#0d9488;
+  --warn-bg:#fff7ed;--warn:#c2410c;--warn-line:#fdba74;--var-bg:#eff6ff;--var:#1d4ed8;--var-line:#93c5fd;
+  --bad:#dc2626;--ok:#16a34a;--chip:#eef2ff;--chip-text:#3730a3}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--line:#2a2f3a;--text:#e5e7eb;--muted:#9ca3af;
+  --warn-bg:#3b1d0a;--warn:#fdba74;--warn-line:#9a3412;--var-bg:#0b1e3d;--var:#93c5fd;--var-line:#1e40af;
+  --chip:#1e1b4b;--chip-text:#c7d2fe}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+main{max-width:1500px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card .k{font-size:12px;color:var(--muted)}.card .v{font-size:22px;font-weight:600;margin-top:2px}
+.card .s{font-size:12px;color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);
+  border-radius:10px;padding:12px;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+select,input,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:1100px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:500;background:var(--card);position:sticky;top:0}
+tr.mismatch{background:var(--warn-bg)}
+.sub{font-size:12px;color:var(--muted)}
+.served{font-size:12px;color:var(--warn);margin-top:2px}
+.badge{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;border:1px solid;margin-left:6px;line-height:18px}
+.badge.mismatch{color:var(--warn);border-color:var(--warn-line);background:var(--warn-bg)}
+.badge.variant{color:var(--var);border-color:var(--var-line);background:var(--var-bg)}
+.chip{display:inline-block;background:var(--chip);color:var(--chip-text);border-radius:6px;padding:0 8px;font-size:12px}
+.st-ok{color:var(--ok)}.st-bad{color:var(--bad);cursor:help}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:10px 12px;color:var(--muted)}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+#login{max-width:360px;margin:15vh auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+#login input{width:100%;margin:10px 0}
+.err{color:var(--bad);font-size:12px;min-height:18px}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>CPA 请求明细</h1>
+  <div class="sub">用 CPA 管理密钥登录（与管理面板同一把）。</div>
+  <input id="key" type="password" autocomplete="current-password" placeholder="管理密钥">
+  <div class="err" id="loginErr"></div>
+  <button class="primary" id="loginBtn">进入</button>
+</div>
+<main id="app" hidden>
+  <h1>CPA 请求明细 <span class="sub" id="updated"></span></h1>
+  <div class="cards" id="cards"></div>
+  <div class="filters">
+    <label>时间<select id="range">
+      <option value="3600000">最近 1 小时</option><option value="86400000" selected>最近 24 小时</option>
+      <option value="604800000">最近 7 天</option></select></label>
+    <label>账号<select id="account"><option value="">全部</option></select></label>
+    <label>模型<select id="model"><option value="">全部</option></select></label>
+    <label>端点<select id="endpoint"><option value="">全部</option></select></label>
+    <label>上游模型核对<select id="model_check"><option value="">全部</option>
+      <option value="mismatch">模型不一致</option><option value="variant">模型变体</option></select></label>
+    <label>状态<select id="failed"><option value="">全部</option><option value="0">成功</option><option value="1">失败</option></select></label>
+    <label>每页<select id="page_size"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label>
+    <button class="primary" id="refresh">刷新</button>
+    <label style="flex-direction:row;align-items:center">
+      <input type="checkbox" id="auto"> 每 15 秒自动刷新</label>
+    <button id="logout" style="margin-left:auto">退出</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>时间</th><th>账号</th><th>模型</th><th>端点</th><th>Token</th><th>耗时</th><th>状态</th><th>推理 / 档位</th><th>请求 ID</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="pager"><span id="total"></span><button id="prev">上一页</button><span id="pageNo"></span><button id="next">下一页</button></div>
+  </div>
+</main>
+<script>
+// 页面与接口同源（/xiu/usage/api/*），密钥只放在本页自己的 localStorage 键里。
+const KEY = 'xiu-usage-key';
+const $ = id => document.getElementById(id);
+let page = 1, timer = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = n => (n ?? 0).toLocaleString('zh-CN');
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n ?? 0);
+const secs = ms => ms ? (ms / 1000).toFixed(2) + 's' : '-';
+const time = ts => new Date(ts).toLocaleString('zh-CN', {hour12: false});
+// 号名是 CPA 的凭据文件名（codex-<邮箱>-<套餐>.json），只留中间那段给人看。
+const account = a => String(a || '').replace(/^[a-z]+-/, '').replace(/\.json$/, '');
+
+async function api(path, params) {
+  const r = await fetch('/xiu/usage/api/' + path + (params ? '?' + params : ''),
+    {headers: {Authorization: 'Bearer ' + localStorage.getItem(KEY)}});
+  if (r.status === 401) { showLogin('密钥不对'); throw new Error('unauthorized'); }
+  if (r.status === 429) { showLogin('错误次数过多，已锁定 30 分钟'); throw new Error('locked'); }
+  if (!r.ok) throw new Error(path + ' ' + r.status);
+  return r.json();
+}
+
+function filterParams() {
+  const p = new URLSearchParams();
+  p.set('from', String(Date.now() - Number($('range').value)));
+  for (const id of ['account', 'model', 'endpoint', 'model_check', 'failed']) if ($(id).value) p.set(id, $(id).value);
+  return p;
+}
+
+function renderCards(s) {
+  const cards = [
+    ['请求数', num(s.requests), `失败 ${num(s.failed)}`],
+    ['模型不一致', num(s.mismatch), s.requests ? (s.mismatch / s.requests * 100).toFixed(1) + '% 的请求' : ''],
+    ['Token', short(s.total_tokens), `输入 ${short(s.input_tokens)} / 输出 ${short(s.output_tokens)}`],
+    ['缓存', short(s.cache_read_tokens), `读 ${short(s.cache_read_tokens)} / 写 ${short(s.cache_creation_tokens)}`],
+    ['平均耗时', secs(s.avg_latency_ms), `首字 ${secs(s.avg_ttft_ms)}`],
+  ];
+  $('cards').innerHTML = cards.map(([k, v, s2]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s2}</div></div>`).join('');
+}
+
+function modelCell(r) {
+  const shown = esc(r.alias || r.model);
+  const mapped = r.model && r.alias && r.model !== r.alias ? `<div class="sub">→ ${esc(r.model)}</div>` : '';
+  if (!r.model_check) return shown + mapped;
+  const label = r.model_check === 'mismatch' ? '模型不一致' : '模型变体';
+  return `${shown}${mapped}<div class="served">↳ 上游响应：${esc(r.served_model)}<span class="badge ${r.model_check}">${label}</span></div>`;
+}
+
+function renderRows(items) {
+  if (!items.length) { $('rows').innerHTML = `<tr><td colspan="9" class="empty">这个范围内没有请求</td></tr>`; return; }
+  $('rows').innerHTML = items.map(r => `<tr class="${r.model_check === 'mismatch' ? 'mismatch' : ''}">
+    <td>${time(r.ts)}</td>
+    <td>${esc(account(r.account))}<div class="sub">#${esc(r.auth_index)} · ${esc(r.provider)}</div></td>
+    <td>${modelCell(r)}</td>
+    <td><span class="chip">${esc(r.endpoint || '-')}</span><div class="sub">${r.stream ? '流式' : '非流式'}</div></td>
+    <td>${short(r.input_tokens)} / ${short(r.output_tokens)}<div class="sub">缓存读 ${short(r.cache_read_tokens)}${r.reasoning_tokens ? ' · 推理 ' + short(r.reasoning_tokens) : ''}</div></td>
+    <td>${secs(r.latency_ms)}<div class="sub">首字 ${secs(r.ttft_ms)}</div></td>
+    <td>${r.failed ? `<span class="st-bad" title="${esc(r.fail_body)}">${r.status_code}</span>` : `<span class="st-ok">${r.status_code}</span>`}</td>
+    <td>${esc(r.reasoning_effort || '-')}<div class="sub">${esc(r.service_tier || '')}</div></td>
+    <td class="sub">${esc(r.request_id)}</td></tr>`).join('');
+}
+
+function fillSelect(id, values, fmt = v => v) {
+  const current = $(id).value;
+  $(id).innerHTML = '<option value="">全部</option>' + values.map(v => `<option value="${esc(v)}">${esc(fmt(v))}</option>`).join('');
+  $(id).value = values.includes(current) ? current : '';
+}
+
+async function load() {
+  const params = filterParams();
+  const size = Number($('page_size').value);
+  const list = new URLSearchParams(params); list.set('page', page); list.set('page_size', size);
+  const [stats, records, options] = await Promise.all([api('stats', params), api('records', list), api('options')]);
+  fillSelect('account', options.accounts, account);
+  fillSelect('model', options.models);
+  fillSelect('endpoint', options.endpoints);
+  renderCards(stats);
+  renderRows(records.items);
+  const pages = Math.max(1, Math.ceil(records.total / size));
+  $('total').textContent = `共 ${num(records.total)} 条`;
+  $('pageNo').textContent = `${page} / ${pages}`;
+  $('prev').disabled = page <= 1; $('next').disabled = page >= pages;
+  $('updated').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', {hour12: false});
+}
+
+function showLogin(message) {
+  $('app').hidden = true; $('login').hidden = false; $('loginErr').textContent = message || '';
+  if (timer) { clearInterval(timer); timer = null; $('auto').checked = false; }
+}
+
+function showApp() { $('login').hidden = true; $('app').hidden = false; load().catch(e => console.error(e)); }
+
+$('loginBtn').onclick = () => { localStorage.setItem(KEY, $('key').value.trim()); showApp(); };
+$('key').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
+$('logout').onclick = () => { localStorage.removeItem(KEY); showLogin(); };
+$('refresh').onclick = () => { page = 1; load().catch(console.error); };
+for (const id of ['range', 'account', 'model', 'endpoint', 'model_check', 'failed', 'page_size'])
+  $(id).onchange = () => { page = 1; load().catch(console.error); };
+$('prev').onclick = () => { page--; load().catch(console.error); };
+$('next').onclick = () => { page++; load().catch(console.error); };
+$('auto').onchange = e => {
+  if (timer) clearInterval(timer);
+  timer = e.target.checked ? setInterval(() => load().catch(console.error), 15000) : null;
+};
+localStorage.getItem(KEY) ? showApp() : showLogin();
+</script>
+</body>
+</html>
