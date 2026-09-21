@@ -1,0 +1,49 @@
+xiu/usage/page.html
+  s_fdb2b4693dc6ee::t_a9bea2180dbea2 1-189
+xiu/usage/http.go
+  s_fdb2b4693dc6ee::t_9bf67bfc74504b 1-184
+xiu/usage/store.go
+  s_fdb2b4693dc6ee::t_9f515e755eb445 1-327
+internal/cmd/run.go
+  s_fdb2b4693dc6ee::t_06e1709fdbc81f 44
+PATCHES.md
+  s_fdb2b4693dc6ee::t_8c37260f8ac05a 34-130
+  s_fdb2b4693dc6ee::t_85dd8b664b8409 1-33,131-151
+xiu/allowed-touchpoints.txt
+  s_fdb2b4693dc6ee::t_db4275dec78a60 1-12
+  s_fdb2b4693dc6ee::t_58c0af3c3cfc71 13-15
+internal/cmd/xiu_usage.go
+  s_fdb2b4693dc6ee::t_06e1709fdbc81f 1-12
+xiu/run-tests.sh
+  s_fdb2b4693dc6ee::t_12ea8691ab9908 1-89
+xiu/usage/row.go
+  s_fdb2b4693dc6ee::t_bff25eecd41686 1-152
+xiu/Dockerfile
+  s_fdb2b4693dc6ee::t_c2dbab8d5405bf 1-61
+xiu/usage/store_test.go
+  s_fdb2b4693dc6ee::t_1a7cc057cd323a 1-152
+xiu/check-touchpoints.sh
+  s_fdb2b4693dc6ee::t_25e77279f7dfbd 1-76
+xiu/usage/row_test.go
+  s_fdb2b4693dc6ee::t_9d4bf301768908 1-87
+xiu/known-upstream-failures.txt
+  s_fdb2b4693dc6ee::t_de03e20f817d91 1-8
+xiu/usage/http_test.go
+  s_fdb2b4693dc6ee::t_a46f38c12124b6 1-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "4fd70161a27653a2f27eb8f7f13bcc1a5253f7df",
+  "prompts": {},
+  "sessions": {
+    "s_fdb2b4693dc6ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "182d8aab-e8fb-4281-ad28-b3969879b824",
+        "model": "claude-opus-5"
+      },
+      "human_author": null
+    }
+  }
+}
